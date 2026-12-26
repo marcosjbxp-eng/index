@@ -1,6 +1,6 @@
 # Blast APK — Static Analysis Report
 
-**Tool:** REA 7.2.0 + jadx-headless-mcp 0.8.0 + apktool 2.11.1 (static only, APK never executed).
+**Tool:** REA 7.2.0 + jadx-headless-mcp 0.8.0 + apktool 2.11.1 + hermes-dec 0.1.8 (static only, APK never executed).
 **File:** `Blast.apk` (46.7 MiB) · sha256 `995446e678d44f36d9492956c34ac4cda938e593aba56595b2bddf861b030d03`.
 
 **How to read this report.** Statements come from the shipped APK (manifest, DEX classes, resources, strings) unless marked:
@@ -8,7 +8,7 @@
 - **[Inferred]**: deduced from names or context, not confirmed in code.
 - **[Unknown]**: could not be determined from the APK.
 
-Runtime behaviour was not observed. Keys and tokens are masked.
+Runtime behaviour was not observed. Keys and tokens are masked. "Module N" is the Metro module number in the decompiled JavaScript bundle, so a claim can be checked again.
 
 ## 1. Identity
 
@@ -79,7 +79,7 @@ Grouped:
 - **Health Connect:** `READ_WEIGHT`, `WRITE_WEIGHT`, `WRITE_EXERCISE`, `WRITE_ACTIVE_CALORIES_BURNED` (narrower than Hevy's set).
 - **Networking:** `INTERNET`, `ACCESS_NETWORK_STATE`, `ACCESS_WIFI_STATE`.
 - **Notifications / scheduling:** `POST_NOTIFICATIONS`, `WAKE_LOCK`, `SCHEDULE_EXACT_ALARM`, `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_SPECIAL_USE`, `RECEIVE_BOOT_COMPLETED`, `ACCESS_NOTIFICATION_POLICY`, `BROADCAST_CLOSE_SYSTEM_DIALOGS`.
-- **Camera:** `CAMERA`. The bundle has `scanWorkout` texts and the APK ships ML Kit barcode models; which feature uses which is **[Unknown]**.
+- **Camera:** `CAMERA`. The bundle has `scanWorkout` texts and the APK ships ML Kit barcode models; the decompiled code uses the camera only to read QR codes of shared workouts (section 9).
 - **Storage:** `READ_EXTERNAL_STORAGE`, `WRITE_EXTERNAL_STORAGE`.
 - **Billing / FCM / attribution:** `com.android.vending.BILLING`, `com.android.vending.CHECK_LICENSE`, `BIND_GET_INSTALL_REFERRER_SERVICE`, `com.google.android.c2dm.permission.RECEIVE`, `com.madmustachecompany.workoutapp.permission.C2D_MESSAGE`.
 - **Ads SDK (Play):** `com.google.android.gms.permission.AD_ID`, `ACCESS_ADSERVICES_ATTRIBUTION`, `ACCESS_ADSERVICES_AD_ID`, `READ_GSERVICES`.
@@ -122,16 +122,16 @@ From the DEX class inventory and bundle strings. Codegen specs such as `NativeAs
 
 - **@react-native-async-storage/async-storage** (`com.reactnativecommunity.asyncstorage.AsyncStorageModule`).
 - **@react-native-clipboard/clipboard** (`ClipboardModule`).
-- **WatermelonDB** (`com.nozbe.watermelondb.*`: `WMDatabase`, `WMDatabaseBridge`, `WMDatabaseDriver`) — local SQLite database. The tables and what they hold were not extracted.
+- **WatermelonDB** (`com.nozbe.watermelondb.*`: `WMDatabase`, `WMDatabaseBridge`, `WMDatabaseDriver`) — local SQLite database and the main store of the app (schema in section 9).
 - **react-native-mmkv** (`com.mrousavy.mmkv.*`; `createMMKV` in the bundle) — key-value store.
 - **react-native-svg** (`com.horcrux.svg.*`).
 - **react-native-gesture-handler** (`com.swmansion.gesturehandler.*`).
 - **react-native-reanimated** (`com.swmansion.reanimated.*`).
 - **react-native-safe-area-context** (`com.th3rdwave.safeareacontext.*`).
-- **react-native-vision-camera** (`com.mrousavy.camera.*`). Use for barcode scanning is **[Inferred]**.
+- **react-native-vision-camera** (`com.mrousavy.camera.*`). The scan screen (module 5288) asks for the `qr` code type only.
 - **Notifee** (`app.notifee.core.*`) — local notifications + foreground service + alarms.
 - **react-native-onesignal** (`com.onesignal.*`) — push (coexists with FCM/RN-Firebase).
-- **@react-native-firebase**: Analytics, App, Auth, Crashlytics, Messaging, **Remote Config** and **Storage**. The native Firestore and Functions modules are not present.
+- **@react-native-firebase**: Analytics, App, Auth, Crashlytics, Messaging, **Remote Config** and **Storage**. The native Firestore and Functions modules are not present. The bundle does not contain the JavaScript side of Messaging, only the native part is shipped.
 - **react-native-purchases** (RevenueCat — `com.revenuecat.purchases.*` + native Paywall Activity + CustomerCenter Activity + Amazon adapter).
 - **@sentry/react-native** (`io.sentry.*` + NDK provider).
 - **react-native-fbsdk-next** (Facebook SDK; `FacebookContentProvider873850573275882`).
@@ -143,17 +143,95 @@ From the DEX class inventory and bundle strings. Codegen specs such as `NativeAs
 - **react-native-skia** (Shopify's — present in Hermes bundle string list).
 - **Moti** (animation lib on top of Reanimated — `moti_useMotifyJs9` symbol in bundle).
 
-## 9. Backend and secrets
+## 9. How the app works (decompiled JavaScript)
 
-### Backends found in the Hermes bundle
+The Hermes bundle was decompiled in full: 6,043 modules and 49,846 functions. Variable names are lost, but function names, object keys and texts are readable. hermes-dec marks bytecode 98 as not formally supported and warned about closure registers it could not resolve, so the main claims below were read in context, not taken from strings alone.
+
+### Where the workouts go
+**No server of Blast's own that receives the workout history was found.** The history lives in SQLite on the phone. WatermelonDB's `synchronize` is never set up (`pullChanges` and `pushChanges` do not occur), and there is no API base URL. Workout data leaves the phone in these ways:
+
+| Path | When | What | Where |
+|---|---|---|---|
+| Google Drive backup (modules 4584, 4585, 4598) | By hand, or automatically (see below) | Exercises, workouts, workout exercises, notes, sets, measurements | The user's own Drive, hidden `appDataFolder`, file `backup-v2.json` (older: `backup.json`) |
+| JSON backup (module 5235) | By hand | Same data | `blast_backup_<date>.zip`, sent to the Android share sheet |
+| CSV export (module 3990) | By hand | Workouts or body measurements | Share sheet |
+| Shared workout (module 4834) | When the share sheet of a workout opens | That one workout | Firebase Storage of the developer |
+| Analytics (modules 3240, 3241) | During use | Events, some with training and body data (see below) | Firebase Analytics |
+| Health Connect | After the user connects it | Exercise session, active calories, weight | Health Connect on the phone |
+
+**Automatic Drive backup** runs at most once per calendar day. It needs all of: Premium, Google sign-in, the option turned on, a first backup already made, and internet.
+
+The backup is plain JSON; no encryption was found in the backup code. It carries an MD5 checksum made with a fixed text in the app, which detects damage but does not protect the content. The settings (`info`), `programs` and `widgets` tables are **not** in the backup.
+
+### Sharing a workout
+1. The workout becomes JSON, without custom exercises, then UTF-8 and Base64.
+2. The SHA-256 of that text becomes the file name: `/shared/workouts/<hash>.blast` in Firebase Storage.
+3. The link is `https://blastworkout.app/applink/?workout=<hash>`, also shown as a QR code.
+4. Whoever opens the link or scans the code downloads the file and imports the workout.
+
+The upload happens when the share sheet opens, before the user picks an app to share with. Anyone with the link can probably read the file **[Inferred]**; the Storage rules are on the server. No code that deletes a shared file was found.
+
+### Data sent to Firebase Analytics
+Every event carries the installation's `identifier`. Some events carry more:
+
+- `measurement`: the measurement type, the date and **the value** (for example weight or waist).
+- `ExerciseUsed`: the exercise, equipment and repetitions of each set.
+- `FinishWorkout`: workout id and name.
+- `onboarding_user_sex`: the chosen answer.
+
+TikTok receives finished workouts, completed purchases (`SUBSCRIBE`) and the end of the onboarding as events. OneSignal receives a `user_type = premium` tag, and Sentry the RevenueCat user id. Whether the user is asked for consent first was not checked.
+
+### Account
+There is no Blast account. The app signs in to Firebase **anonymously** at start (module 6013). Google sign-in is used for the Drive backup.
+
+### Local database (WatermelonDB, schema version 50, module 1528)
+
+| Table | Holds |
+|---|---|
+| `exercises`, `muscles`, `exercise_primary_muscles`, `exercise_secondary_muscles` | Exercise catalogue, including custom ones |
+| `workouts` | Finished workouts, pending ones and routines (`is_template`), with calories and times |
+| `workout_exercises`, `workout_exercise_notes`, `sets` | Exercises of a workout; reps, weight, duration, distance, steps, RPE |
+| `programs` | Progress in a program (`slug`, `current_index`) |
+| `measurements` | Weight and 15 body measurements |
+| `info` | Settings, units, sex, birth date, height, goals, rest timers |
+| `widgets`, `data_migrations` | Home cards and internal migrations |
+
+### Workout generator
+The events are called `generate_workout_ai`, but the generator (modules 5533, 5732) is **code with rules and random choice**, running on the phone. No AI service or model was found. It takes a "recipe" of muscle groups, filters exercises by level and by push/pull, picks among them with the `Chance` library, then adds sets and, if chosen, supersets, warm-up, abs and cardio.
+
+### Formulas
+- **1RM:** `weight × (1 + reps / 30)` (Epley). The reverse gives the weight for a number of reps.
+- **Duration of a generated workout:** based on sets, reps and exercises, plus 10%.
+- **Calories of a generated workout:** 6.125 per minute, the same for everyone.
+
+### Free plan limits
+Built-in values; Remote Config can change the routine cutoff date.
+
+| Limit | Free |
+|---|---|
+| Routines | 2, or 3 for users first seen before the cutoff date (2026-07-20) |
+| Workouts per week | 2 |
+| Pending workouts | 2 (the check exists, but no screen that uses it was found) |
+| Generated workouts per week | 3 |
+| Programs | First week only |
+
+The app's own texts also list these as Premium only: backup and restore, CSV export, RPE, special sets, adding several sets at once, restarting a workout, automatic weights, and advanced statistics. Premium comes from the RevenueCat entitlement, plus a small device list written in the code.
+
+### Remote Config
+It controls the paywall at start and after onboarding, sale days, introductory offers, review requests, the yearly review button and the list of developer user ids.
+
+## 10. Hosts and secrets
+
+### Hosts found in the Hermes bundle
 
 - `https://blastworkout.app` — main website. Paths seen: `/applink/?workout=<id>`, `/{en\|fr}/privacy-policy`, `/en/shared/workouts/…`.
-- `https://link.blastworkout.app` — short-link / deep-link host.
+- `https://link.blastworkout.app` — also accepted as a share link host.
+- `https://www.googleapis.com` — Google Drive API, for the backup.
 - `https://api.revenuecat.com` — RevenueCat API.
 - `https://o1007683.ingest.us.sentry.io` — Sentry (the DSN is in the bundle). A second Sentry host, `o447951.ingest.sentry.io`, appears with the same key in Hevy, so it probably belongs to a shared library **[Inferred]**.
 - `https://rnfirebase.io`, `https://sentry.io` / `docs.sentry.io`, `https://www.revenuecat.com` — docs / SDK references.
 
-No `api.blastworkout.app` host was found. Which server receives workout data is **[Unknown]**: Firebase Auth and Storage are present, but the native Firestore and Functions modules are not, and the bundle code was not decompiled.
+No `api.blastworkout.app` host was found, which fits section 9: the app does not sync workouts with a server of its own.
 
 ### Keys embedded in resources
 
@@ -172,11 +250,11 @@ From the decoded `res/values/strings.xml`. Values that work as keys are masked. 
 | `project_id` | `strong-as` | Firebase project |
 | `google_storage_bucket` | `strong-as.appspot.com` | Firebase Storage |
 
-The string scan did not find Stripe secret keys, RevenueCat API keys or a OneSignal app id. That does not prove they are absent.
+The bundle also has a RevenueCat public key (`goog_…`, masked) and a OneSignal app id (masked). An earlier version of this report said they were not found. No Stripe secret key was found.
 
 The manifest does not declare a Google Maps API key.
 
-## 10. Boot sequence (observed)
+## 11. Boot sequence (from the code)
 
 Because `AndroidManifest.xml` declares the Application as `com.pairip.application.Application`, the Android runtime instantiates that subclass first. Its `attachBaseContext(Context)` runs:
 
@@ -190,14 +268,14 @@ Because `AndroidManifest.xml` declares the Application as `com.pairip.applicatio
    - `pg.d.h(pg.d.f65011a, this, null, 2, null)` — obfuscated helper; purpose **[Unknown]**.
 5. SDKs that declare a `ContentProvider` (Firebase, Notifee, Sentry, Facebook, ML Kit) are initialised by Android before `Application.onCreate`.
 
-## 11. Architecture summary
+## 12. Architecture summary
 
-Blast 4.12.0 is a **React Native app (New Architecture, Hermes 98)** with a very small native layer of its own: 7 classes, including two view managers (muscle map and generic SVG), a Health Connect rationale screen and the React Native host. Most logic is in the 16 MB Hermes bundle. It stores data locally with **WatermelonDB** and MMKV, and uses Firebase (Auth, Analytics, Crashlytics, Messaging, Remote Config, Storage), RevenueCat for subscriptions, OneSignal, Notifee and FCM for notifications, and Sentry for errors. A **Pairip** license check runs before the React Native host starts. The server that syncs workouts is **[Unknown]**.
+Blast 4.12.0 is a **React Native app (New Architecture, Hermes 98)** with a very small native layer of its own: 7 classes, including two view managers (muscle map and generic SVG), a Health Connect rationale screen and the React Native host. Most logic is in the 16 MB Hermes bundle. It is **local-first**: workouts stay in **WatermelonDB** on the phone, with an optional backup in the user's Google Drive. MMKV holds small values. It uses Firebase (Auth, Analytics, Crashlytics, Messaging, Remote Config, Storage), RevenueCat for subscriptions, OneSignal, Notifee and FCM for notifications, and Sentry for errors. A **Pairip** license check runs before the React Native host starts. No server of its own that syncs workouts was found; only shared workouts go to the developer's Firebase Storage, and usage events to Firebase Analytics.
 
-## 12. What this report does not cover
+## 13. What this report does not cover
 
-- The **Hermes bundle itself**: strings were extracted, but the opcode stream was not disassembled (REA ships no Hermes disassembler; `hbcdump` from a matching Hermes toolchain would do it).
+- **Parts of the bundle**: all of it was decompiled, but only the modules cited in section 9 were read. The decompiled code is not in this repository, because it is the developer's code.
 - **Native `.so`**: ship in the per-ABI split APK, not here. Stock Hermes, RN, Reanimated, Skia, Sentry NDK, Vision Camera, MMKV etc. native binaries are assumed unchanged.
 - **Runtime behaviour**: no network capture, no device trace. Observations above are what the shipped bytes declare, not what the app actually does when it runs.
 - **mapping.txt** was not supplied, so non-`com.madmustachecompany.*` identifiers come back obfuscated (one/two-letter names) from DEX.
-- **Firebase Security Rules** / **backend API shapes** are server-side, not observable from the client binary.
+- **Firebase Storage rules** and Remote Config values set on the server are not visible in the APK.
