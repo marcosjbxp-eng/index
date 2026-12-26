@@ -2,7 +2,10 @@
   "mcpServers": {
     "rea": {
       "command": "npx",
-      "args": ["-y", "rea-agents@7.2.0", "mcp"]
+      "args": ["-y", "rea-agents@7.2.0", "mcp"],
+      "env": {
+        "REA_JADX_MCP_JAR": "${HOME}/.local/share/rea/android/jadx-headless-mcp-0.8.0-all.jar"
+      }
     }
   }
 }

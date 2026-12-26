@@ -3,7 +3,12 @@
 **Tool:** REA 7.2.0 + jadx-headless-mcp 0.8.0 (static only, APK never executed).
 **File:** `Hevy.apk` (73.8 MiB) · sha256 `1e2b0ee0ed792cb3c0167587003a21a2939b60e3927dee7a39d3ba7a5c2744d2`.
 
-Everything below is a static observation from the shipped APK's manifest, DEX classes, assets, and Hermes JS bundle strings. Runtime behavior (what the app actually sends over the network, how a user logs in, etc.) was not observed and is marked as inference where used.
+**How to read this report.** Statements come from the shipped APK (manifest, DEX classes, resources, strings) unless marked:
+
+- **[Inferred]**: deduced from names or context, not confirmed in code.
+- **[Unknown]**: could not be determined from the APK.
+
+Runtime behaviour was not observed. Keys and tokens are masked.
 
 ## 1. Identity
 
@@ -95,7 +100,7 @@ Hevy's own packages:
 - `com.hevy.services` (5) — `TimerNotificationService` (foreground timer) and `WearListenerService` with helpers.
 - `com.hevy.widgets.*` (71) — all 10 widgets + shared Glance/Compose infrastructure.
 
-## 7. The 23 native modules Hevy exposes to its JS/React Native side
+## 7. The 22 native modules Hevy exposes to its JS/React Native side
 
 From `com.hevy.HevyReactPackage.createNativeModules`:
 
@@ -206,11 +211,11 @@ The RN host is built by Expo's React Native modules (the `getReactNativeHost()` 
 
 From the bundle's string table and manifest components (not exhaustive):
 
-- **Analytics / attribution:** Amplitude (US + EU: `api.eu.amplitude.com`, `api2.amplitude.com`, `api.lab.amplitude.com`, `sr-client-cfg.amplitude.com`, session-replay client), **Adjust** (install attribution; receiver + content provider), **Branch**, **AppsFlyer**, **Kochava**, **Mixpanel**, **PostHog**. Strings also mention `MparticleId` and `AirshipChannelId` (maps / integration keys).
-- **Error / observability:** Sentry (JS SDK + Android SDK + NDK + replay), Sentry ingest `o447951.ingest.sentry.io`.
-- **Billing / subs:** **RevenueCat** (Google + Amazon), **Stripe** (`js.stripe.com` references for web paywall surfaces).
-- **Auth:** Google Sign-In (OAuth client id `373742264955-fnf05plp0h5jurqv8e1tr6d8khudpdd1.apps.googleusercontent.com`), Apple Auth, Facebook SDK, TikTok OpenAuth.
-- **Community / support:** Zendesk (`hevyapp.zendesk.com`), **Intercom** (contact id strings), **SendBird** (chat, from JS strings).
+- **Analytics / attribution:** Amplitude (US + EU, with session replay) and **Adjust**. The names Mixpanel, Kochava, PostHog, AppsFlyer, mParticle, Airship and Intercom appear only as user-id fields, which match RevenueCat's integration fields **[Inferred]**; they are not evidence that Hevy uses those SDKs. No evidence was found for Branch.
+- **Error / observability:** Sentry (JS SDK + Android SDK + NDK + replay); its DSN is in the bundle (masked). A second Sentry host, `o447951.ingest.sentry.io`, appears with the same key in Blast, so it probably belongs to a shared library **[Inferred]**.
+- **Billing / subs:** **RevenueCat** (Google + Amazon). The `js.stripe.com` references probably come from RevenueCat's web checkout **[Inferred]**.
+- **Auth:** Google Sign-In (OAuth client id `373742264955-…` (masked)), Apple Auth, Facebook SDK, TikTok OpenAuth.
+- **Community / support:** Zendesk (`hevyapp.zendesk.com`; the app loads its FAQs from there). No evidence was found for SendBird.
 - **Imagery:** img.ly PhotoEditor SDK + VideoEditor SDK, Glide, CameraX, ML Kit Vision (barcode + common).
 - **Google services:** Firebase Messaging / Installations / Datatransport, Google Maps API (`com.google.android.geo.API_KEY` meta-data placeholder), Google Play Services Wearable, BlockStore, Health Connect.
 - **Affiliate tracking:** Everflow (`hevyapp.everflowclient.io`).
@@ -237,8 +242,8 @@ No plaintext Stripe or RevenueCat API keys were found in the bundle string scan.
 
 ## 13. One-line architectural summary
 
-Hevy 3.6.2 is an **Expo (SDK 58) React Native app built on the New Architecture (Fabric + TurboModules + Hermes)**, with a thin Kotlin/Java layer (131 classes) that exposes 22 bridge modules for workout storage (SQLite + Room-style), large-blob storage, Google Health Connect, Google Wear OS, Google BlockStore, Firebase push, 10 Jetpack Glance home-screen widgets, a foreground rest-timer service, and system plumbing (quick actions, splash, notifications, nav bar). The business logic — screens, API orchestration, analytics calls, pricing, social features — lives in the 27 MB Hermes bundle and talks to **`api.hevyapp.com`** and a dense stack of third-party SDKs (Amplitude, Sentry, Adjust, Branch, Mixpanel, AppsFlyer, Kochava, PostHog, RevenueCat, Stripe, Intercom, SendBird, Zendesk).
+Hevy 3.6.2 is an **Expo (SDK 58) React Native app built on the New Architecture (Fabric + TurboModules + Hermes)**, with a thin Kotlin/Java layer (131 classes) that exposes 22 bridge modules for workout storage (SQLite), large-blob storage, Google Health Connect, Google Wear OS, Google BlockStore, Firebase push, 10 Jetpack Glance home-screen widgets, a foreground rest-timer service, and system plumbing (quick actions, splash, notifications, nav bar). The business logic — screens, API orchestration, analytics calls, pricing, social features — lives in the 27 MB Hermes bundle and talks to **`api.hevyapp.com`** and third-party services (Amplitude, Sentry, Adjust, RevenueCat, Zendesk).
 
 ---
 
-**Analysis artifacts kept at:** `/tmp/claude-0/s/135142466355/scratchpad/hevy/` — raw REA JSON outputs and the extracted manifest / Hermes-string listings.
+The raw REA outputs were kept only in a temporary session folder and are not in this repository.

@@ -3,7 +3,12 @@
 **Tool:** REA 7.2.0 + jadx-headless-mcp 0.8.0 + apktool 2.11.1 (static only, APK never executed).
 **File:** `Blast.apk` (46.7 MiB) · sha256 `995446e678d44f36d9492956c34ac4cda938e593aba56595b2bddf861b030d03`.
 
-All facts below are static observations of the shipped APK's manifest, DEX classes, decoded resources, and Hermes JS bundle strings. Runtime behaviour was not observed.
+**How to read this report.** Statements come from the shipped APK (manifest, DEX classes, resources, strings) unless marked:
+
+- **[Inferred]**: deduced from names or context, not confirmed in code.
+- **[Unknown]**: could not be determined from the APK.
+
+Runtime behaviour was not observed. Keys and tokens are masked.
 
 ## 1. Identity
 
@@ -18,10 +23,10 @@ All facts below are static observations of the shipped APK's manifest, DEX class
 | JS engine | **Hermes** (bytecode version 98) |
 | Framework | **React Native** with **New Architecture** (Fabric + TurboModules + Codegen), **not** Expo |
 | Main RN component | `MyWorkoutApp` |
-| Developer | Mad Mustache Company |
+| Developer | Mad Mustache Company **[Inferred]** (from the package name) |
 
-### Heritage note
-The decoded `strings.xml` holds `project_id=strong-as`, `google_storage_bucket=strong-as.appspot.com`, and a GCM sender id `190991156195`. The Hermes bundle is peppered with exercise identifiers like `Strong_lying_leg_curl`, `Strong_seated_leg_curl`, `getstrong.fit/…` deep-link paths. Mad Mustache Company's long-running Android product is **Strong Workout Tracker**. The package id, Firebase project and backend identity match Strong; the current display label is Blast. The most natural reading is that the shipped APK is a rebrand of (or shares the backend with) Strong under the same codebase.
+### Firebase project name
+The Firebase project is named `strong-as`, not "blast". The reason is **[Unknown]**. An earlier version of this report claimed that Blast is a rebrand of the Strong app; the APK does not support that. The mentions of "Strong" and `getstrong.fit` in the bundle are source notes in the exercise texts, next to similar notes for bodybuilding.com, fitnessvolt.com and others.
 
 ## 2. Signing
 
@@ -49,9 +54,9 @@ public class Application extends MainApplication {
 }
 ```
 
-`com.pairip.*` is Google's **PAIRIP** ("Play Automatic Integrity Response / Play App Integrity Protection") wrapping — Play's automatic anti-piracy / anti-tamper system that:
+`com.pairip.*` is the license and integrity protection that Google Play adds to an app **[Inferred]** (from the package and known use). In this APK it:
 
-- Verifies the installing source and app integrity on every launch.
+- Calls the license check each time the app process starts.
 - Exposes `LicenseActivity`, `LicenseClient`, `LicenseContentProvider`, `TrialClient`, `TrialStatus`, `RepeatedCheckMetadata`.
 - Manifest also requests `com.android.vending.CHECK_LICENSE`.
 
@@ -74,7 +79,7 @@ Grouped:
 - **Health Connect:** `READ_WEIGHT`, `WRITE_WEIGHT`, `WRITE_EXERCISE`, `WRITE_ACTIVE_CALORIES_BURNED` (narrower than Hevy's set).
 - **Networking:** `INTERNET`, `ACCESS_NETWORK_STATE`, `ACCESS_WIFI_STATE`.
 - **Notifications / scheduling:** `POST_NOTIFICATIONS`, `WAKE_LOCK`, `SCHEDULE_EXACT_ALARM`, `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_SPECIAL_USE`, `RECEIVE_BOOT_COMPLETED`, `ACCESS_NOTIFICATION_POLICY`, `BROADCAST_CLOSE_SYSTEM_DIALOGS`.
-- **Camera:** `CAMERA` (likely for QR / barcode exercise lookup via ML Kit).
+- **Camera:** `CAMERA`. The bundle has `scanWorkout` texts and the APK ships ML Kit barcode models; which feature uses which is **[Unknown]**.
 - **Storage:** `READ_EXTERNAL_STORAGE`, `WRITE_EXTERNAL_STORAGE`.
 - **Billing / FCM / attribution:** `com.android.vending.BILLING`, `com.android.vending.CHECK_LICENSE`, `BIND_GET_INSTALL_REFERRER_SERVICE`, `com.google.android.c2dm.permission.RECEIVE`, `com.madmustachecompany.workoutapp.permission.C2D_MESSAGE`.
 - **Ads SDK (Play):** `com.google.android.gms.permission.AD_ID`, `ACCESS_ADSERVICES_ATTRIBUTION`, `ACCESS_ADSERVICES_AD_ID`, `READ_GSERVICES`.
@@ -109,26 +114,28 @@ Everything else is third-party.
 | `c` | One-field helper (int) — the bootsplash drawable id. |
 | `d` | The underlying `ImageView`-backed Android view used by both the `BodyMapView` and `SimpleSvg` managers. |
 
-Blast exposes **no custom JS→native bridge modules** of its own; all business logic runs in Hermes against third-party React Native modules.
+Blast has **no JS→native bridge modules** of its own beyond the two view managers. Most app logic is therefore in the Hermes bundle, on top of third-party modules.
 
 ## 8. Third-party React Native modules present
 
-Inferred from DEX class inventory; each one is autolinked. All are TurboModules (New Architecture) — classes like `NativeAsyncStorageModuleSpec`, `NativeRNGestureHandlerModuleSpec`, `NativeSafeAreaContextSpec`, `NativeRNBootSplashSpec` confirm codegen specs are shipped.
+From the DEX class inventory and bundle strings. Codegen specs such as `NativeAsyncStorageModuleSpec` and `NativeSafeAreaContextSpec` show that New Architecture modules are shipped; not every module was checked.
 
 - **@react-native-async-storage/async-storage** (`com.reactnativecommunity.asyncstorage.AsyncStorageModule`).
 - **@react-native-clipboard/clipboard** (`ClipboardModule`).
-- **react-native-mmkv** (strings in bundle: `createMMKV`, `createMockMMKV`, `mmkv.default` — Tencent's fast key-value store, likely primary preferences storage).
+- **WatermelonDB** (`com.nozbe.watermelondb.*`: `WMDatabase`, `WMDatabaseBridge`, `WMDatabaseDriver`) — local SQLite database. The tables and what they hold were not extracted.
+- **react-native-mmkv** (`com.mrousavy.mmkv.*`; `createMMKV` in the bundle) — key-value store.
 - **react-native-svg** (`com.horcrux.svg.*`).
 - **react-native-gesture-handler** (`com.swmansion.gesturehandler.*`).
-- **react-native-reanimated** (`com.swmansion.reanimated.*` — Reanimated 3 in Worklet Runtime mode).
+- **react-native-reanimated** (`com.swmansion.reanimated.*`).
 - **react-native-safe-area-context** (`com.th3rdwave.safeareacontext.*`).
-- **react-native-vision-camera** (`com.mrousavy.camera.*` with FrameProcessors + Skia bindings — the ML Kit barcode scanner runs through it).
+- **react-native-vision-camera** (`com.mrousavy.camera.*`). Use for barcode scanning is **[Inferred]**.
 - **Notifee** (`app.notifee.core.*`) — local notifications + foreground service + alarms.
 - **react-native-onesignal** (`com.onesignal.*`) — push (coexists with FCM/RN-Firebase).
-- **@react-native-firebase** full stack: Analytics, App, Auth, Crashlytics, Messaging (classes `io.invertase.firebase.{analytics,app,auth,crashlytics,messaging}.*`).
+- **@react-native-firebase**: Analytics, App, Auth, Crashlytics, Messaging, **Remote Config** and **Storage**. The native Firestore and Functions modules are not present.
 - **react-native-purchases** (RevenueCat — `com.revenuecat.purchases.*` + native Paywall Activity + CustomerCenter Activity + Amazon adapter).
 - **@sentry/react-native** (`io.sentry.*` + NDK provider).
-- **react-native-fbsdk-next** (`com.facebook.login.Login` + `FacebookContentProvider873850573275882`).
+- **react-native-fbsdk-next** (Facebook SDK; `FacebookContentProvider873850573275882`).
+- **react-native-tiktok-business** (`com.tiktok.TikTokBusinessSdk`) — TikTok event tracking.
 - **react-native-bootsplash** (`com.zoontek.rnbootsplash.*`).
 - **react-native-localize** (`com.zoontek.rnlocalize.*`).
 - **react-native-permissions** (`com.zoontek.rnpermissions.*`).
@@ -140,52 +147,52 @@ Inferred from DEX class inventory; each one is autolinked. All are TurboModules 
 
 ### Backends found in the Hermes bundle
 
-- `https://blastworkout.app` — primary website. Known paths: `/applink/*` (universal link / app link), `/{en\|fr}/privacy-policy`, `/en/shared/workouts/…` (shared workout viewer), `/{en\|fr}/stripe` (Stripe web paywall).
+- `https://blastworkout.app` — main website. Paths seen: `/applink/?workout=<id>`, `/{en\|fr}/privacy-policy`, `/en/shared/workouts/…`.
 - `https://link.blastworkout.app` — short-link / deep-link host.
 - `https://api.revenuecat.com` — RevenueCat API.
-- `https://o1007683.ingest.us.sentry.io` — Sentry ingest (US region).
+- `https://o1007683.ingest.us.sentry.io` — Sentry (the DSN is in the bundle). A second Sentry host, `o447951.ingest.sentry.io`, appears with the same key in Hevy, so it probably belongs to a shared library **[Inferred]**.
 - `https://rnfirebase.io`, `https://sentry.io` / `docs.sentry.io`, `https://www.revenuecat.com` — docs / SDK references.
 
-No distinct `api.blastworkout.app` host appeared in the strings scan. Business API traffic almost certainly runs through Firebase (Auth tokens, Firestore / Functions / Storage) rather than a classic REST backend — consistent with the heavy `@react-native-firebase` footprint and the `project_id=strong-as` + `storage_bucket=strong-as.appspot.com` resources.
+No `api.blastworkout.app` host was found. Which server receives workout data is **[Unknown]**: Firebase Auth and Storage are present, but the native Firestore and Functions modules are not, and the bundle code was not decompiled.
 
 ### Keys embedded in resources
 
-From the decoded `res/values/strings.xml` (these are **client-side values**, designed to be present in every installed APK — access control sits in Firebase Security Rules, not here):
+From the decoded `res/values/strings.xml`. Values that work as keys are masked. Keys of these types are commonly shipped in apps, but what these ones allow was not tested.
 
 | Resource | Value | Nature |
 |---|---|---|
 | `app_name` | `Blast` | display |
 | `facebook_app_id` | `873850573275882` | public id |
-| `facebook_client_token` | `c741b15fa7e90a5af90a2726251c3c0d` | public client token |
-| `default_web_client_id` | `190991156195-rrcg9lf3drcqmk8s5dlss08iuhrcgmu1.apps.googleusercontent.com` | public OAuth client id |
+| `facebook_client_token` | `c741…` (masked) | Facebook client token |
+| `default_web_client_id` | `190991156195-…` (masked) | OAuth client id |
 | `google_app_id` | `1:190991156195:android:2ba1ef18190cd5d56c16d6` | Firebase Android App ID |
-| `google_api_key` | `AIzaSyBBv7ZTcVfrEZ-E4iu6fO4sYZZyA-vhWeM` | Firebase Android API key (client-side) |
+| `google_api_key` | `AIza…` (masked) | Firebase Android API key |
 | `google_crash_reporting_api_key` | same as above | — |
 | `gcm_defaultSenderId` | `190991156195` | FCM sender |
 | `project_id` | `strong-as` | Firebase project |
 | `google_storage_bucket` | `strong-as.appspot.com` | Firebase Storage |
 
-No live Stripe secret keys, no RevenueCat API keys, no OneSignal app id, no Sentry DSN were visible in the extracted material.
+The string scan did not find Stripe secret keys, RevenueCat API keys or a OneSignal app id. That does not prove they are absent.
 
-Google Maps Geo API_KEY meta-data is **not** declared in the manifest, so Google Maps isn't used on-device.
+The manifest does not declare a Google Maps API key.
 
 ## 10. Boot sequence (observed)
 
 Because `AndroidManifest.xml` declares the Application as `com.pairip.application.Application`, the Android runtime instantiates that subclass first. Its `attachBaseContext(Context)` runs:
 
-1. **`LicenseClient.checkLicense(context)` — Pairip integrity / license gate.** If the gate refuses, `LicenseActivity` is shown and the app does not proceed.
+1. **`LicenseClient.checkLicense(context)` — Pairip license check.** What happens when it fails was not traced; `LicenseActivity` probably blocks the app **[Inferred]**.
 2. `super.attachBaseContext(context)` eventually calls `MainApplication`'s own setup.
 3. `MainApplication.onCreate()` calls `y.a(this)` — the lazy initializer that builds the React Host.
 4. `MainActivity.onCreate(bundle)`:
    - `G().w1(new Xf.b())` — register a splash animation.
    - `com.zoontek.rnbootsplash.c.a(this, c.f46458a)` — install the bootsplash fragment with the stored splash drawable id.
    - `super.onCreate(bundle)` — React Native fabric delegate builds the UI from the `MyWorkoutApp` component inside the Hermes bundle.
-   - `pg.d.h(pg.d.f65011a, this, null, 2, null)` — a helper from the dev's own `pg.d` object (invokes a module whose identity is obfuscated — most likely a Firebase / OneSignal or app-config hook).
-5. Firebase, Notifee, Sentry, OneSignal, Adjust, Facebook etc. init themselves through their declared `ContentProvider`s before `MainApplication.onCreate` returns.
+   - `pg.d.h(pg.d.f65011a, this, null, 2, null)` — obfuscated helper; purpose **[Unknown]**.
+5. SDKs that declare a `ContentProvider` (Firebase, Notifee, Sentry, Facebook, ML Kit) are initialised by Android before `Application.onCreate`.
 
 ## 11. Architecture summary
 
-Blast 4.12.0 is a **React Native (New Architecture: Fabric + TurboModules + Codegen + Hermes 98)** workout tracker whose native layer the developer barely touches: 7 authored classes totaling two custom ViewManagers (an interactive muscle‑map SVG renderer and a generic SVG renderer), a WebView-based Health Connect rationale screen, and standard RN host plumbing. All business logic ships as a 16 MB Hermes bundle and leans on Firebase (Auth / Analytics / Crashlytics / Messaging / Storage under project `strong-as`) as backend, RevenueCat for subscriptions (with their native paywall + customer-center activities), OneSignal + Notifee + FCM for notifications, Sentry for observability, Facebook / Google sign-in, Reanimated + Skia + Moti for motion and canvas, Vision Camera for in-app barcode scanning (ML Kit TFLite models shipped as assets), and MMKV for fast local preferences. The whole APK is wrapped in Google's **Pairip** integrity-check Application, which enforces a license / tamper gate on every cold start before the RN host ever boots.
+Blast 4.12.0 is a **React Native app (New Architecture, Hermes 98)** with a very small native layer of its own: 7 classes, including two view managers (muscle map and generic SVG), a Health Connect rationale screen and the React Native host. Most logic is in the 16 MB Hermes bundle. It stores data locally with **WatermelonDB** and MMKV, and uses Firebase (Auth, Analytics, Crashlytics, Messaging, Remote Config, Storage), RevenueCat for subscriptions, OneSignal, Notifee and FCM for notifications, and Sentry for errors. A **Pairip** license check runs before the React Native host starts. The server that syncs workouts is **[Unknown]**.
 
 ## 12. What this report does not cover
 

@@ -3,7 +3,12 @@
 **Tool:** REA 7.2.0 + jadx-headless-mcp 0.8.0 + apktool 2.11.1 (static only, APK never executed).
 **File:** `Fitbod.apk` (67.1 MiB) · sha256 `d552941fa8e16ec95eb3c992a03537ee08d02e10cf802abf13203a0ae40c65d5`.
 
-All facts below are static observations of the shipped APK's manifest, DEX classes, decoded resources, and raw DEX string table. Runtime behaviour was not observed.
+**How to read this report.** Statements come from the shipped APK (manifest, DEX classes, resources, strings) unless marked:
+
+- **[Inferred]**: deduced from names or context, not confirmed in code.
+- **[Unknown]**: could not be determined from the APK.
+
+Runtime behaviour was not observed. Keys and tokens are masked.
 
 ## 1. Identity
 
@@ -18,9 +23,8 @@ All facts below are static observations of the shipped APK's manifest, DEX class
 | UI stack | **Jetpack Compose + Compose Multiplatform + legacy Fragments/XML + Data Binding** (hybrid) |
 | DI | **Hilt** (Dagger) |
 | Design system | **Daybreak** (internal Compose Multiplatform library, `com.fitbod.daybreak.*`) |
-| Developer | Fitness AI, Inc. (Fitbod) |
 
-Unlike Hevy (RN + Expo) and Blast (RN + Pairip), Fitbod is a **traditional modern native Android app** at a very mature scale.
+Unlike Hevy and Blast, which use React Native, Fitbod is a native Android app.
 
 ## 2. Signing
 
@@ -31,7 +35,7 @@ v2 + v3 schemes, v1 absent, v3.1 absent. Both carry the same signer:
 - Validity: 2019-04-12 → 2049-04-12
 - RSA
 
-This is **Google Play App Signing** (the signing cert belongs to Google Play, not the developer). No source stamp was attached — different from Hevy's and Blast's.
+This is **Google Play App Signing** (the certificate belongs to Google, not the developer). A **source stamp is present**, with the same stamp certificate as Hevy and Blast (serial `BF53FABB0B4E907F8F2A22A1B0E0D77F6DEF1060`).
 
 ## 3. Archive layout
 
@@ -51,7 +55,7 @@ This is **Google Play App Signing** (the signing cert belongs to Google Play, no
 
 - **Health Connect (full suite):** READ + WRITE for `ACTIVE_CALORIES_BURNED`, `BASAL_METABOLIC_RATE`, `BODY_FAT`, `DISTANCE`, `ELEVATION_GAINED`, `EXERCISE`, `HEIGHT`, `LEAN_BODY_MASS`, `STEPS`, `TOTAL_CALORIES_BURNED`, `WEIGHT`. More complete than Hevy and far wider than Blast.
 - **Bluetooth Low Energy:** `BLUETOOTH`, `BLUETOOTH_ADMIN`, `BLUETOOTH_SCAN`, `BLUETOOTH_CONNECT`.
-- **Location:** `ACCESS_FINE_LOCATION`, `ACCESS_COARSE_LOCATION` (BLE scanning on older Android + "find a gym").
+- **Location:** `ACCESS_FINE_LOCATION`, `ACCESS_COARSE_LOCATION`. The app texts mention finding nearby gyms.
 - **Networking:** `INTERNET`, `ACCESS_WIFI_STATE`, `ACCESS_NETWORK_STATE`.
 - **Notifications / scheduling / foreground:** `POST_NOTIFICATIONS`, `SCHEDULE_EXACT_ALARM`, `FOREGROUND_SERVICE`, `WAKE_LOCK`, `VIBRATE`, `RECEIVE_BOOT_COMPLETED`, `BROADCAST_CLOSE_SYSTEM_DIALOGS`.
 - **Play / Billing / FCM:** `com.android.vending.BILLING`, `BIND_GET_INSTALL_REFERRER_SERVICE`, `com.google.android.c2dm.permission.RECEIVE`.
@@ -61,7 +65,7 @@ This is **Google Play App Signing** (the signing cert belongs to Google Play, no
 
 Notable absences vs. Blast: no camera, no launcher-badge manufacturer permissions.
 
-## 5. Components (56)
+## 5. Components (55)
 
 | Kind | Count | Highlights |
 |---|---|---|
@@ -72,52 +76,52 @@ Notable absences vs. Blast: no camera, no launcher-badge manufacturer permission
 
 **0 widgets.** No camera-related components (contrast Blast).
 
-## 6. App-authored classes — ~13,774 in `com.fitbod.*`
+## 6. Fitbod classes — 13,774 in `com.fitbod.*`, about 5,300 without generated code
 
-By package group, strictly counted from the DEX class table:
+**Total** counts every class in the package, including lambdas, inner classes and generated code. **Filtered** removes inner classes and common generated names (Hilt, Dagger factories, data binding). It is an approximation of what the team wrote.
 
-| Package | Classes | Role |
-|---|---:|---|
-| `com.fitbod.fitbod.data` | **1,257** | Repositories (669), **sync managers (344)**, parsers (98), **workers (80)**, loaders (26), caches (14), use cases (11), datasources (8), mappers (6) — the classic data layer. |
-| `com.fitbod.fitbod.myplan` | **1,014** | "My Plan" — the AI-personalised plan builder UI. Sub-features: `main` (274), `focusexercises` (181), `injuries` (112), `trainingsplit` (64), `cardio` (39), `workoutsperweek` (38), `goal` (36), `stretching` (34), `gymswitcher` (33), `workoutpreviewpicker` (28), `workoutduration` (28), `workoutexperience` (27), `weekstartday` (27), `gymedit` (27), `exercisevariability` (27)… |
-| `com.fitbod.fitbod.workoutedit` | 823 | Workout editing UI. |
-| `com.fitbod.fitbod.onboarding` | 575 | Account + plan onboarding. |
-| `com.fitbod.fitbod.currentworkout` | 465 | Live workout session UI. |
-| `com.fitbod.fitbod.db` | 382 | Room database: **115 DAOs**, 55 entities, migrations. Both `androidx.room` and `androidx.room3` are present in the manifest, so a Room 2 → Room 3 migration is in flight. |
-| `com.fitbod.fitbod.exercisesets` | 372 | Set logging. |
-| `com.fitbod.fitbod.nautilus` | 360 | **"Nautilus" is Fitbod's core-domain REST client** — see §8. **263 model classes** (DTOs). |
-| `com.fitbod.fitbod.planworkouts` | 342 | Planning engine client. |
-| `com.fitbod.api.mobileclient` | 337 | `BFFApi` (Backend-for-Frontend): 240 models, 96 client classes. |
-| `com.fitbod.fitbod.metros` | 237 | "Metros" metrics service client. |
-| `com.fitbod.fitbod.debug` | 233 | In-app debug menu. |
-| `com.fitbod.fitbod.databinding` | 232 | **Generated by Android Data Binding** — proof that legacy XML + DataBinding is still in use. |
-| `com.fitbod.fitbod.exercisefeedback` | 197 | RPE / "how did this feel?" feedback. |
-| `com.fitbod.fitbod.customexercises` | 195 | Custom exercise CRUD. |
-| `com.fitbod.fitbod.workouttab` | 186 | Main workout tab. |
-| `com.fitbod.fitbod.eventqueue` | 186 | Offline event queue (upload once online). |
-| `com.fitbod.fitbod.pastworkout` | 181 | Past workout views. |
-| `com.fitbod.fitbod.gymprofile` | 174 | Gym equipment selection. |
-| `com.fitbod.fitbod.optim` | **169** | **On-device optimization logic** — see §9. |
-| `com.fitbod.fitbod.settings` | 167 | Settings. |
-| `com.fitbod.fitbod.equipmentpicker` | 163 | Equipment picker. |
-| `com.fitbod.fitbod.sharing` | 159 | Share a workout / referral links. |
-| `com.fitbod.fitbod.bands` | 136 | **Resistance band inventory** (not heart-rate bands) — `BandComboFragment`, `BandComboViewModel`, `BandComboViewModelAssistedFactory` (Hilt `@AssistedInject`). |
-| `com.fitbod.fitbod.postworkout` | 130 | Post-workout summary. |
-| `com.fitbod.api.coach` | 117 | Coach service client (88 models, 27 client classes). |
-| `com.fitbod.fitbod.bodycomp` + `bodycompcompose` | 131 | Body composition tracker (weight, body-fat, etc.). |
-| `com.fitbod.fitbod.workoutinsights` | 112 | Workout insights. |
-| `com.fitbod.fitbod.log` | 108 | Workout log. |
-| `com.fitbod.api.gympulse` | 102 | Gym Pulse client ("how busy is my gym?"). |
-| `com.fitbod.fitbod.login` | 95 | Login flow. |
-| `com.fitbod.fitbod.exercisehistory` | 91 | Exercise history views. |
-| `com.fitbod.daybreak.app` | 84 | Daybreak app-specific components. |
-| `com.fitbod.fitbod.clubs` | 82 | Social clubs / groups. |
-| `com.fitbod.fitbod.mobileclient` | 81 | Mobile client plumbing (headers, auth interceptor). |
-| `com.fitbod.fitbod.healthconnect` | 80 | Health Connect bridge (see §8). |
-| `com.fitbod.fitbod.savedworkouts` | 79 | Saved workouts. |
-| `com.fitbod.fitbod.calibration` | 79 | **"Calibration"** — Fitbod's adaptive strength curve tuning per exercise/user. |
+| Package | Total | Filtered | Role |
+|---|---:|---:|---|
+| `com.fitbod.fitbod.data` | 1,257 | 207 | Data layer. By class name: 29 `*Repository` in `data.repositories` (66 in the whole app) and 14 `*SyncManager`, plus parsers, workers, loaders and caches. |
+| `com.fitbod.fitbod.myplan` | 1,014 | 301 | "My Plan" screens. Largest groups: `main`, `focusexercises`, `injuries`, `trainingsplit`, `cardio`, `workoutsperweek`, `goal`, `stretching`, `gymswitcher`. |
+| `com.fitbod.fitbod.workoutedit` | 823 | 266 | Workout editing UI. |
+| `com.fitbod.fitbod.onboarding` | 575 | 205 | Account + plan onboarding. |
+| `com.fitbod.fitbod.currentworkout` | 465 | 172 | Live workout session UI. |
+| `com.fitbod.fitbod.db` | 382 | 163 | Main database (`AppDatabase`): 43 `*Dao` classes and 55 classes in `db.models`. |
+| `com.fitbod.fitbod.exercisesets` | 372 | 135 | Set logging. |
+| `com.fitbod.fitbod.nautilus` | 360 | 261 | Client for the Nautilus service (see §8), mostly data models. |
+| `com.fitbod.fitbod.planworkouts` | 342 | 111 | Plan workouts. A separate `PlanWorkoutsDatabase` exists in `com.fitbod.planworkouts.db`. |
+| `com.fitbod.api.mobileclient` | 337 | 160 | `BFFApi` client (Backend-for-Frontend). |
+| `com.fitbod.fitbod.metros` | 237 | 127 | Metros client: strength score, benchmarks, milestones, achievements, body metrics. |
+| `com.fitbod.fitbod.debug` | 233 | 80 | In-app debug menu. |
+| `com.fitbod.fitbod.databinding` | 232 | 0 | Generated by Android Data Binding, so XML layouts are still in use. |
+| `com.fitbod.fitbod.exercisefeedback` | 197 | 55 | Exercise feedback. |
+| `com.fitbod.fitbod.customexercises` | 195 | 120 | Custom exercise CRUD. |
+| `com.fitbod.fitbod.workouttab` | 186 | 44 | Main workout tab. |
+| `com.fitbod.fitbod.eventqueue` | 186 | 70 | Event queue. Use for offline sync is **[Inferred]**. |
+| `com.fitbod.fitbod.pastworkout` | 181 | 85 | Past workout views. |
+| `com.fitbod.fitbod.gymprofile` | 174 | 60 | Gym equipment selection. |
+| `com.fitbod.fitbod.optim` | 169 | 68 | Workout generation on the device — see §9. |
+| `com.fitbod.fitbod.settings` | 167 | 58 | Settings. |
+| `com.fitbod.fitbod.equipmentpicker` | 163 | 69 | Equipment picker. |
+| `com.fitbod.fitbod.sharing` | 159 | 68 | Share a workout / referral links. |
+| `com.fitbod.fitbod.bands` | 136 | 52 | Resistance band collection and combinations. |
+| `com.fitbod.fitbod.postworkout` | 130 | 42 | Post-workout summary. |
+| `com.fitbod.api.coach` | 117 | 55 | Coach service client. |
+| `com.fitbod.fitbod.bodycomp` + `bodycompcompose` | 131 | 52 | Body composition tracker (weight, body-fat, etc.). |
+| `com.fitbod.fitbod.workoutinsights` | 112 | 52 | Workout insights. |
+| `com.fitbod.fitbod.log` | 108 | 41 | Workout log. |
+| `com.fitbod.api.gympulse` | 102 | 45 | Gym Pulse client: gyms, memberships, squads and activity feed. |
+| `com.fitbod.fitbod.login` | 95 | 30 | Login flow. |
+| `com.fitbod.fitbod.exercisehistory` | 91 | 39 | Exercise history views. |
+| `com.fitbod.daybreak.app` | 84 | 51 | Daybreak app-specific components. |
+| `com.fitbod.fitbod.clubs` | 82 | 22 | Clubs tab: choose your gym and find nearby gyms. |
+| `com.fitbod.fitbod.mobileclient` | 81 | 31 | Mobile client support code. |
+| `com.fitbod.fitbod.healthconnect` | 80 | 15 | Health Connect bridge (see §8). |
+| `com.fitbod.fitbod.savedworkouts` | 79 | 21 | Saved workouts. |
+| `com.fitbod.fitbod.calibration` | 79 | 28 | Short strength assessment (push-ups, squats, core; about 5 minutes) used to adjust weight recommendations. |
 
-(Over 50 more smaller packages omitted: `blimp`, `coach`, `coachmarks`, `clubs`, `countdowntimers`, `circuits`, `charts`, `calendar`, `coroutines`, `wear`, `compoundbuttons`, `bottomsheetmenu`, `base`, `account`, `appsflyer`, `appupdate`, `autoimportworkout`, `benchmarks`, …)
+(Smaller packages omitted, such as `heartrate`, `blimp`, `coach`, `coachmarks`, `prism`, `gatekeeper`, `linkvault`, `wear`, `autoimportworkout` and `benchmarks`.)
 
 ### Daybreak design system
 
@@ -127,15 +131,15 @@ By package group, strictly counted from the DEX class table:
 - Top-level components: `DaybreakButton*` (CompoundButton with `DaybreakButtonScope`, `DaybreakButtonState`, `DaybreakButtonType`, `DaybreakButtonAnimation`, `DaybreakButtonColorOverrides`), `DaybreakCheckboxKt`, `GlassIconButtonKt`, `HorizontalPagerIndicatorKt`, `AnimatedCounterKt` (with `Digit`), `OutlinedTextFieldKt`, `ShimmerKt`, `SurfaceBoxKt`, `CloseButtonKt`.
 - Previews are included (`com.fitbod.daybreak.preview`).
 
-This is Fitbod's internal Compose Multiplatform design system — intentionally decoupled from the `fitbod.fitbod.*` app code, built with KMM-style sharing, and bundles its own font family (Akkurat from Lineto, plus Comic Sans, which is almost certainly for a joke easter-egg preview).
+This is Fitbod's internal design system, built with Compose Multiplatform and shipped with its own fonts (Akkurat, plus Comic Sans, whose purpose is **[Unknown]**).
 
 ## 7. Boot sequence (observed)
 
-Manifest's Application class is `com.fitbod.fitbod.base.BaseApplication`, which extends **`Hilt_BaseApplication`** (Hilt generated). Its decompiled `onCreate()`:
+The manifest declares `com.fitbod.fitbod.main.MainApplication`. It extends `BaseApplication`, which extends the Hilt-generated `Hilt_BaseApplication`. `MainApplication.onCreate()` calls `super.onCreate()`, then starts Branch and AppsFlyer. `BaseApplication.onCreate()`, abridged with comments added by this report:
 
 ```java
 public void onCreate() {
-    h.d(this);                                  // Hilt DI init
+    h.d(this);                                  // obfuscated
     instance = this;
     super.onCreate();                           // Hilt_BaseApplication.onCreate
     AnalyticsLogger.mAnalyticsLogger.h(
@@ -143,12 +147,12 @@ public void onCreate() {
         this.mIoDispatcher);                    // IO dispatcher
     registerActivityLifecycleCallbacks(this.mActivityLifecycleCallbacks);
     registerActivityLifecycleCallbacks(this.mPlanWorkoutsForegroundObserver);
-    if (this.mKeyValueRepository.b(false)) {    // if enrolled in "plan layer"
+    if (this.mKeyValueRepository.b(false)) {    // condition obfuscated
         this.mPlanLayerEnrollmentAccessor.d();
     }
     this.mPlanWorkoutsStartup.b();              // kick plan-worker startup
     this.mWorkoutPreviewScheduler.k();          // schedule workout preview builds
-    NautilusDailyWorker.INSTANCE…               // schedule daily Nautilus sync
+    NautilusDailyWorker.INSTANCE…               // daily worker; its task was not traced
     …
 }
 ```
@@ -164,49 +168,57 @@ Many AndroidX Startup initializers also run before `onCreate` returns (declared 
 
 `MainActivity.onCreate` (abridged): injects fonts via a `FontInjector`, chooses a status-bar insets controller by API level, picks a Compose `Theme` variant, wires edge-to-edge insets on the window, calls `setContentView(R.layout.activity_main)` (so an **XML layout is still the root** — Compose is embedded inside Fragments and nested `ComposeView`s), installs back-dispatcher and `FragmentManager$FragmentLifecycleCallbacks`, then kicks `DeepLinkViewModel`, `SharingDialogManager`, and an `EventObserver` for app-wide events.
 
-## 8. Backend — a microservices constellation on `fitbod.me`
+## 8. Backend services on `fitbod.me`
 
-Harvested from DEX string tables. **Every service has a parallel `*.staging.fitbod.me` host.**
+Hosts come from the DEX strings; roles come from client classes and method signatures. Most services also have a `*.staging.fitbod.me` host.
 
 | Host | What it is |
 |---|---|
-| **`nautilus.fitbod.me`** | **Core-domain REST API.** 263 generated models + a `NautilusAPIInterfaceWrapper` with `searchExercises`, `searchExercisesWithAliases`, `searchCustomExercises`, `putWorkoutConfig`, `putWholeWorkout`, `putUserProfile`, `putUserInjury`, `putSavedWorkout`, `putSavedSetBreakdown`, etc. Named after the nautilus shell (progressive overload metaphor), not the fitness-equipment brand. |
-| `mobile-api.fitbod.me` | The `BFFApi` (Backend-for-Frontend) — 240 models, 96 client classes, 30 top-level endpoints. Aggregates calls so the client makes one request per screen. |
-| `coach.fitbod.me` | `CoachApi` — 88 models, 27 client classes. The AI "coach" service. |
-| `pyserve.fitbod.me` | Python model-serving host — the ML/AI recommendation + plan-generation inference. |
-| `gympulse.fitbod.me` | Gym Pulse — crowd-sourced "how busy is my gym?" data. |
-| `billing.fitbod.me` | Subscription/billing service (distinct from Google Play Billing). |
-| `blimp.fitbod.me` | In-app banners/announcements. `BlimpRepository.refreshBannersFromServer`. |
-| `gate-keeper.fitbod.me` | Feature flag / gating / auth-token exchange. |
-| `liftsnap.fitbod.me` | **"Liftsnap"** — `APIAutoImportWorkoutRequest/Response/Exercise/Measurement`. Imports a workout log via snapshot (likely OCR of a paper log or a competitor-app screenshot). |
-| `linkvault.fitbod.me` | Deep-link / share-link service. |
-| `metros.fitbod.me` | Metrics event ingestion. |
-| `moe.fitbod.me` | (TBD — likely metrics or ops endpoint.) |
-| `partnerio.fitbod.me` | Partner integrations. |
-| `prism.fitbod.me` | Analytics "prism". |
-| `app.fitbod.me`, `app-media.fitbod.me` | App assets + media (exercise photos / videos / thumbnails). |
-| `shop.fitbod.me` | Merch store. |
+| **`nautilus.fitbod.me`** | Main data API: exercise search, workout config, workouts, user profile, injuries, saved workouts (`searchExercises`, `putWholeWorkout`, `putUserInjury`…). |
+| `mobile-api.fitbod.me` | `BFFApi` (Backend-for-Frontend). Link between this host and that client is **[Inferred]**. |
+| `coach.fitbod.me` | `CoachApi`. Whether it uses AI is **[Unknown]**. |
+| `pyserve.fitbod.me` | Generates **new workouts** (`APINewWorkoutRequest/Response`) and **workout insights**, with feedback. Python and machine learning behind it are **[Inferred]** from the name. |
+| `gympulse.fitbod.me` | Social features by gym: memberships, squads, activity feed, gym statistics. Nothing found supports the earlier claim that it shows how busy a gym is. |
+| `billing.fitbod.me` | Billing **[Inferred]** from the name. |
+| `blimp.fitbod.me` | Banners in the app (`BlimpRepository`). |
+| `gate-keeper.fitbod.me` | Login and sign-up: email, token and login code. |
+| `liftsnap.fitbod.me` | Imports workouts from an image. The app text says "handwritten plans, screenshots, and more". |
+| `linkvault.fitbod.me` | Returns an `APIKeysResponse`, so it appears to deliver keys to the app **[Inferred]**. It is not a share-link service. |
+| `metros.fitbod.me` | Strength score, benchmarks, milestones, achievements, exercise history, body and population metrics. |
+| `moe.fitbod.me` | **[Unknown]**. |
+| `partnerio.fitbod.me` | Strava connection. |
+| `prism.fitbod.me` | Chat: requests, answers, clarification questions and adjustments. |
+| `app.fitbod.me`, `app-media.fitbod.me`, `static.fitbod.me` | App and media files **[Inferred]** from the names. |
+| `shop.fitbod.me` | Shop **[Inferred]** from the name. |
 
 ### Health Connect bridge
 
 `com.fitbod.fitbod.healthconnect.*` (80 classes): `FitbodToHCMapper` maps Fitbod's own exercise sessions into Health Connect's `ExerciseSessionRecord`; `HCBodyCompImporterRepository` pulls body-composition metrics *in* from Health Connect and turns them into `APIUserMetricRequest`s. Uses `HCEnabledHelper` as a feature-flag wrapper.
 
+### Heart rate over Bluetooth
+
+`com.fitbod.heartrate.*` (78 classes, 39 filtered) has `BluetoothManager`, `HeartRateGatt`, `ScannedDevice` and device screens for Bluetooth monitors and Wear OS. This is the Bluetooth use found in the app, and the likely reason for the Kable library **[Inferred]**. Resistance bands are only an equipment list.
+
 ### Wear OS companion
 
 `com.fitbod.fitbod.wear.*`: `MobileWearableService` (exported, so the watch app can connect), `MobileEventsSender`, `WearDataSender` ("ensureDataInitialized" at first connect).
 
-## 9. On-device optimisation (`com.fitbod.fitbod.optim`)
+## 9. Workout generation on the device (`com.fitbod.fitbod.optim`)
 
-The pieces of Fitbod's planning that run *locally*, not on `pyserve`:
+The app has its own workout generator (`Optim`), not only calculations:
+
+- `OptimExercisesCalculator`, `OptimExercisesRanker`, `OptimExerciseRankingCalculator`, `OptimExerciseDeterminer` — choose and rank exercises.
+- `OptimSetGroupGenerator`, `CircuitGenerator`, `CardioSetGroupGenerator` — build sets, circuits and cardio.
+- `HistoricalMaxCalculator`, `OneRepMaxCapabilityAdjustmentCalculator` — use past maximums.
 
 - `WorkoutMuscleGroupsDeterminer` — figures out which muscles a workout actually targets.
 - `WorkoutDetailsDeterminer` — derives workout details.
 - `WorkoutCaloriesCalculator` (+ `_Factory`) — calorie estimation.
 - `WeightRounder` — rounds target weights to plate increments / band combos.
 - `WarmUpSetsGenerator` + `WarmUpCoolDownRoutineGenerator` — on-device warmup/cooldown generation.
-- `optim.exerciseschemes` (15 classes) — the different scheme templates (e.g. pyramid, straight sets, drop sets).
+- `optim.exerciseschemes` — set and rep schemes.
 
-The heavy lifting — personalised exercise selection, recovery balancing, progression — runs server-side on `pyserve.fitbod.me`; locally the client only does deterministic physics (weight math, calorie math, warmup rules).
+The server can also generate workouts, through `pyserve`. When the app uses each one is **[Unknown]**. The roles above come from class names and signatures; the algorithms were not read.
 
 ## 10. Third-party SDKs
 
@@ -215,49 +227,49 @@ From manifest meta-data, Startup initializers, and DEX class inventory:
 - **Hilt** (Dagger) — DI. Virtually every ViewModel is `*ViewModelFactory` / `*ViewModelAssistedFactory_Impl`, Hilt-generated.
 - **Jetpack Compose + Compose Multiplatform** — UI. `androidx.compose.ui.tooling.PreviewActivity` present.
 - **Android Data Binding** — `com.fitbod.fitbod.databinding` has 232 generated classes.
-- **Room** — both `androidx.room` (v2) and `androidx.room3` (v3) multi-instance invalidation services declared — migration in progress.
+- **Room** — both `androidx.room` and `androidx.room3` are present. There are two databases, `AppDatabase` and `PlanWorkoutsDatabase`; which uses which version is **[Unknown]**.
 - **OkHttp** — HTTP client (plus `PublicSuffixDatabase.list` asset and `PlatformInitializer`).
 - **kotlinx.coroutines** — primary async model.
 - **Glide** (image loading) with OkHttp integration.
-- **Juul Kable** + **Juul Tuulbox Coroutines** — BLE for resistance-band / peripheral integration.
-- **Firebase (full stack)** — Auth, Analytics, Analytics Connector, Messaging, Storage, **AppCheck** (API integrity — Fitbod's answer to Blast's Pairip), Crashlytics, Sessions, Installations, Datatransport.
+- **Juul Kable** + **Tuulbox Coroutines** — Bluetooth (see §8, heart rate).
+- **Firebase** — Auth, Analytics, Messaging, Storage, Crashlytics, Sessions, Installations and Datatransport. The **AppCheck** library is included, but no Play Integrity provider was found, so whether it is active is **[Unknown]**.
 - **Google Sign-In** + **androidx.credentials** (play-services credentials provider).
 - **Google Play Billing v9.0.0** (declared in meta-data `com.google.android.play.billingclient.version`).
 - **Facebook SDK** (login) — app id and client token from resources.
-- **Branch.io** (deep linking) — prod key `key_live_gntTrPWOEC900sqSlG965mfjqto26uiW`, TestMode=false.
-- **Iterable** (marketing / email / in-app messaging + push) — API key `6207bb4cf6ac457fa065e0069908ce15`. Ships Inbox screens (`IterableInboxActivity`, `IterableInboxMessageActivity`).
+- **Branch.io** (deep linking) — live key present (masked), TestMode=false.
+- **Iterable** (marketing and push) — API key present (masked). Includes inbox screens.
 - **AppsFlyer 6.18.0** (install attribution) — database `afpurchases.db`.
-- **Sentry (Android + NDK)** — DSN embedded in manifest: `https://9a30211f317e84ba082b7274c8a57efe@o380760.ingest.us.sentry.io/4509204707082240`, auto-init off (manual init), traces sample rate **1.0**, with `attach-screenshot=true` and `attach-view-hierarchy=true` on crash.
+- **Sentry (Android + NDK)** — DSN in the manifest (masked), auto-init off, trace sample rate **1.0**, `attach-screenshot=true`, `attach-view-hierarchy=true`.
 - **Health Connect SDK** (androidx.health.platform).
 - **AndroidX WorkManager**.
 - **androidx.profileinstaller** + baseline profile.
 
 ## 11. Keys and secrets embedded
 
-All are public client-side values — access control sits in Firebase Security Rules / AppCheck / server-side auth. Listed for completeness:
+Values that work as keys are masked. Keys of these types are commonly shipped in apps, but what these ones allow was not tested, and the Iterable key in particular deserves a check by its owner.
 
 | Resource | Value |
 |---|---|
 | `app_name` | `Fitbod` |
 | `project_id` | `fitbod-f9767` |
 | `google_app_id` | `1:215898486322:android:cc164b4fb47f3494216e2b` |
-| `google_api_key` | `AIzaSyBZkoS1BOO-XPtTtXYrBv4cnHi7YUvGxAo` |
+| `google_api_key` | `AIza…` (masked) |
 | `google_storage_bucket` | `fitbod-f9767.appspot.com` |
 | `gcm_defaultSenderId` | `215898486322` |
-| `default_web_client_id` | `215898486322-b2aeslnf1sm8qqln0n4q5r851k599fl1.apps.googleusercontent.com` |
-| `branch_app_id` | `key_live_gntTrPWOEC900sqSlG965mfjqto26uiW` |
-| `iterable_api_key` | `6207bb4cf6ac457fa065e0069908ce15` |
-| Sentry DSN | `https://9a30211f317e84ba082b7274c8a57efe@o380760.ingest.us.sentry.io/4509204707082240` |
+| `default_web_client_id` | `215898486322-…` (masked) |
+| `branch_app_id` | `key_live_…` (masked) |
+| `iterable_api_key` | `6207…` (masked) |
+| Sentry DSN | `https://…@o380760.ingest.us.sentry.io/…` (masked) |
 
-Facebook `ApplicationId` + `ClientToken` are present in `strings.xml` under `facebook_server_client_id` / `auth_facebook_server_client_token` (same public-by-design status). No Stripe, RevenueCat, OneSignal, or ML Kit keys were found — Fitbod uses **Play Billing directly** for subscriptions (no RevenueCat), and **Iterable + Firebase Messaging** for push (no OneSignal).
+The Facebook app id and client token are also in `strings.xml`. No RevenueCat or OneSignal classes were found: the app includes **Play Billing** for subscriptions and **Iterable + Firebase Messaging** for push.
 
 ## 12. Architecture summary
 
-Fitbod 8.45.0-0 is a **large native-Android application** written in Kotlin, built with **Hilt** for DI, **Room** (2→3 migration mid-flight) for the local database, **OkHttp + a hand-generated Retrofit-style multi-service client** against a constellation of ~15 `fitbod.me` microservices, and a **hybrid UI** of **Jetpack Compose + Compose Multiplatform + legacy Fragments/XML/DataBinding** behind an internal design system called **Daybreak** that it treats as a separate library (own fonts, own package, own resources bundle). The data layer alone has **669 repositories and 344 sync managers**, feeding an offline-first model backed by a Room SQLite DB; an in-app **event queue** replays mutations when connectivity returns.
+Fitbod 8.45.0-0 is a large native Android app with about 5,300 classes after removing generated code. It uses Hilt, Room and OkHttp, and mixes Jetpack Compose with Fragments, XML and Data Binding. Its design system, Daybreak, is a separate Compose Multiplatform library.
 
-Features identifiable by package size and name: the **"My Plan" generator** (1,014 classes across goal, training split, workouts-per-week, focus exercises, injuries, cardio, stretching, gym switcher/edit, workout duration, workout experience, variability, week-start day), **current-workout logging**, **custom exercises**, **gym equipment picker**, **resistance-band inventory** (BLE via Juul Kable), **Gym Pulse** (busy gyms), **body composition**, **workout insights**, **calibration** (adaptive strength tuning), **clubs** (social), **coach marks / coaching**, **Liftsnap** (auto-import a workout from a snapshot), **Health Connect** both ways, **Wear OS companion**, **widgets** are *not* present (contrast Hevy).
+Main features found: personal plan, workout logging, workout generation on the device and on the server, strength assessment, image import, chat, gym squads and feed, Strava, resistance bands, body composition, insights, heart rate over Bluetooth, Health Connect in both directions and a Wear OS companion. There are no home-screen widgets.
 
-All mutable backend endpoints are first-party (`*.fitbod.me`, prod and staging) rather than Firebase documents; Firebase is used for Auth, Analytics, FCM, Storage, Crashlytics, Sessions, and especially **AppCheck** as the API-integrity gate — Fitbod's equivalent to Blast's Pairip integrity wrapper, but implemented inside Firebase rather than as a Play automatic wrapper.
+The backend is split into many `fitbod.me` services, with Firebase used for login, analytics, push, files and crash reports.
 
 ## 13. Three-app comparison
 
@@ -265,26 +277,26 @@ All mutable backend endpoints are first-party (`*.fitbod.me`, prod and staging) 
 |---|---|---|---|
 | Package | `com.hevy` | `com.madmustachecompany.workoutapp` | `com.fitbod.fitbod` |
 | Framework | **React Native (Expo SDK 58) + Hermes 99** | **React Native (bare, New Architecture) + Hermes 98** | **Native Kotlin + Jetpack Compose + CMP** |
-| Classes (total / authored) | 17,333 / **131** | 20,895 / **7** | **27,872 / ~13,774** |
+| Classes (total / own) | 17,333 / **131** | 20,895 / **7** | 27,872 / **about 5,300** (13,774 with generated code) |
 | DI | — | — | **Hilt** |
-| DB | 22 custom native bridge modules incl. SQLite `WorkoutStorage`, filesystem JSON `BigStorage` | None (MMKV + Firebase from JS) | **Room 2 → Room 3** migration, 115 DAOs |
-| Backend | REST `api.hevyapp.com` | Firebase project `strong-as` (heritage of Mad Mustache's Strong app) | **Microservices** `*.fitbod.me` (nautilus, mobile-api, coach, pyserve, gympulse, billing, blimp, gate-keeper, liftsnap, linkvault, metros, moe, partnerio, prism, shop) + Firebase Auth |
+| Local data | SQLite (`WorkoutStorage`) + JSON files (`BigStorage`) | **WatermelonDB** + MMKV | **Room**, two databases, 43 DAOs in the main one |
+| Backend | `api.hevyapp.com` | **[Unknown]**; Firebase project `strong-as` for Auth and Storage | Many `*.fitbod.me` services + Firebase Auth |
 | Push | FCM | FCM + OneSignal + Notifee | FCM + Iterable |
-| Error tracking | Sentry | Sentry + NDK | Sentry + NDK + screenshots + view-hierarchy |
-| Subs | RevenueCat + Stripe | RevenueCat + Stripe (web paywall) | **Play Billing direct** |
-| Analytics | Amplitude, Adjust, Branch, Mixpanel, Intercom, SendBird | Firebase Analytics | Firebase Analytics + AppsFlyer + Branch |
-| Integrity | — | **Pairip** LicenseCheck (Google Play automatic) | **Firebase AppCheck** |
-| Wearables | **Wear OS** + BlockStore + HealthConnect | HealthConnect only | **Wear OS** + Health Connect + **Juul Kable BLE** (resistance bands) |
+| Error tracking | Sentry + NDK | Sentry + NDK | Sentry + NDK + screenshots + view hierarchy |
+| Subscriptions | RevenueCat | RevenueCat | Play Billing |
+| Analytics | Amplitude, Adjust | Firebase Analytics, TikTok Business | Firebase Analytics, AppsFlyer, Branch |
+| Integrity | Not examined | **Pairip** license check | AppCheck library present; use **[Unknown]** |
+| Health and devices | Wear OS + Health Connect | Health Connect | Wear OS + Health Connect + Bluetooth heart rate |
 | Widgets | **10 Jetpack Glance widgets** | 0 | 0 |
 | Image/photo editing | img.ly PESDK/VESDK | — | — |
-| Barcode scanning | — | ML Kit (ships TFLite models) | — |
+| Barcode library | ML Kit component present | ML Kit, with models in the APK | — |
 
-**Hevy and Blast are both React Native / JS-centric products with thin (Hevy) to vanishing (Blast) native layers. Fitbod is a full native Android codebase at an order-of-magnitude different scale, with its own design system, its own microservices backend, and on-device optimisation logic — much more "Android app engineering" than "React Native app in a shell".**
+Hevy and Blast keep most of their logic in JavaScript; Hevy adds 22 native modules of its own and Blast almost none. Fitbod is written natively and has far more native code of its own.
 
 ## 14. What this report does not cover
 
 - **No runtime capture**, no network trace, no device run. Observations are of the shipped bytes only.
 - **No mapping.txt / deobfuscation key** — non-`com.fitbod.*` identifiers come back obfuscated (single-letter method names in some generated classes).
 - **`*.so` native libraries ship in per-ABI split APKs**, not in this base. Stock Sentry NDK, Kable BLE, SQLite, and Firebase native binaries are assumed unchanged.
-- **The Python ML model served from `pyserve.fitbod.me`** is server-side and invisible to the client. The client only ships deterministic physics (weight rounding, calorie math, warmup rules).
+- **Server-side logic**, including how `pyserve` generates workouts, is not visible in the APK.
 - **Firebase Security Rules / AppCheck policies / backend auth** are server-side and not observable.
